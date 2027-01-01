@@ -1,0 +1,205 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Camping am Atlantik</title>
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#2b8ba3">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c2530);--ink:light-dark(#10303c,#eaf3f2);--mut:light-dark(#4c6670,#a9c0c4);--line:light-dark(#d5e0e0,#24444f);--sel:light-dark(#e2f1f3,#17404d);--sea:light-dark(#2b8ba3,#0b3a4a);--land:light-dark(#dfe6c3,#1f3b33);--sand:light-dark(#f7dc94,#a98f56);--road:light-dark(#fff,#48645a);--road2:light-dark(#b9a97a,#6f8578);--site:light-dark(#8fb36a,#467a58);--link:light-dark(#075f78,#7fd3e6);--c1:#c8203a;--c2:#b85c00;--c3:#1f5fa8;--gold:#ffc23d}
+*{box-sizing:border-box;min-width:0}html{height:100%;-webkit-text-size-adjust:100%}[hidden]{display:none!important}
+/* Handy zuerst: oben Suche, Mitte Karte oder Liste, unten Umschalter */
+body{margin:0;height:100vh;height:100dvh;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 "Familjen Grotesk",system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"top" "mid" "nav"}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+p{margin:0}small{font-size:14px;color:var(--mut)}
+input:not([type=checkbox],[type=radio]),select,textarea{width:100%;min-height:44px;background:var(--bg);border:1px solid var(--mut);border-radius:8px;padding:8px 12px}
+.btn{min-height:44px;padding:0 16px;border:1px solid var(--mut);border-radius:8px;background:var(--bg);font-weight:700}.pri{border-color:transparent;background:var(--link);color:var(--bg)}button:disabled{opacity:.5}
+#top{grid-area:top;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));display:grid;gap:8px}
+.row{display:flex;gap:8px}.row>input{flex:1}.row>.btn{flex:none}
+.seg{display:flex;border:1px solid var(--mut);border-radius:8px;overflow:hidden}.seg label{flex:1;position:relative;display:grid;place-items:center;min-height:42px;cursor:pointer;white-space:nowrap}.seg label+label{border-left:1px solid var(--mut)}.seg input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
+.seg label:has(:checked){background:var(--link);color:var(--bg);font-weight:700}.seg label:has(:focus-visible){outline:3px solid var(--ink);outline-offset:-3px}
+#kb,#lb{grid-area:mid}#kb{display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr)}#lb{overflow-y:auto;background:var(--bg)}
+body[data-v=karte] #lb,body[data-v=liste] #kb{visibility:hidden}
+nav{grid-area:nav;display:flex;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}nav button{flex:1;min-height:52px;border:0;background:none;color:var(--mut);border-top:3px solid transparent}nav [aria-pressed=true]{color:var(--link);font-weight:700;border-color:var(--link)}
+.mw{position:relative}#map{position:absolute;inset:0;background:var(--sea);font:inherit}
+#cnt{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:500;background:var(--bg);border-radius:8px;padding:6px 12px;font-size:14px;white-space:nowrap;box-shadow:0 1px 4px #0006}
+#all{position:absolute;right:12px;bottom:28px;z-index:500;border:0;box-shadow:0 1px 4px #0006}
+#map .leaflet-control-attribution{background:var(--bg);color:var(--mut);font-size:11px;padding:0 6px}.leaflet-control-attribution a{color:inherit}
+.t{white-space:nowrap;color:var(--ink);font-size:13px;text-shadow:0 0 3px var(--land),0 0 3px var(--land),0 0 3px var(--land);transform:translate(6px,-50%)}.t0{font-size:18px;font-weight:700}.t1{font-size:14px;font-weight:700}
+.d{width:8px!important;height:8px!important;border-radius:50%;border:1px solid #fff}
+.n{flex:none;width:28px;height:28px;border-radius:50%;color:#fff;font-weight:700;font-size:14px;line-height:24px;text-align:center;border:2px solid #fff}
+.g1{background:var(--c1)}.g2{background:var(--c2)}.g3{background:var(--c3)}
+/* Von uns bewertet: Nummer mit Sterne-Schild, ab 4 Sternen groß und gelb */
+.pin{display:flex;align-items:center;width:100%;height:100%;border-radius:20px}.pin.r{background:#fff;color:#10303c;box-shadow:0 1px 4px #0007;font-weight:700;font-size:13px;gap:4px;white-space:nowrap}
+.pin.top{background:var(--gold);box-shadow:0 0 0 2px #10303c,0 2px 6px #0008;font-size:16px;gap:5px}.pin.top .n{width:34px;height:34px;line-height:30px;font-size:16px;border-color:var(--gold)}
+.on .pin{outline:4px solid var(--ink);outline-offset:1px}
+#dt{max-height:58vh;max-height:58dvh;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border-top:1px solid var(--line);padding:0 16px 16px}
+.kopf{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;align-items:center;gap:12px;padding:8px 0;margin-right:-8px}.kopf h2{flex:1;margin:0;font-size:20px;line-height:1.15;overflow-wrap:anywhere}.x{flex:none;width:44px;height:44px;border:0;background:none;font-size:28px;line-height:1}
+.stars{display:flex;margin-left:-8px}.stars button{width:48px;height:48px;border:0;padding:0;background:none;font-size:34px;line-height:1;color:light-dark(#9fb2b6,#5f7f88)}.stars .an{color:light-dark(#d98a00,var(--gold))}
+#dt h3{font-size:16px;margin:12px 0 0}.avg{font-weight:700}.l a{color:var(--link);display:inline-block;padding:10px 20px 10px 0}
+#dt ul{list-style:none;margin:0;padding:0}#dt li{padding:8px 0;border-bottom:1px solid var(--line)}#dt li p{white-space:pre-wrap;overflow-wrap:anywhere}#dt li small{margin-left:8px}.weg{border:0;background:none;color:var(--link);text-decoration:underline;padding:0;min-height:44px}
+textarea{display:block;margin:4px 0 8px;resize:vertical}.err{color:light-dark(#b3152f,#ff9aa8)}#st:empty,#jf:empty{display:none}
+.lk{padding:12px 16px;display:grid;gap:8px}h1{font-size:28px;line-height:1.05;margin:0}
+ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}ol li{border-bottom:1px solid var(--line)}ol li.on{background:var(--sel)}ol button{display:flex;gap:12px;width:100%;padding:12px 16px;border:0;background:none;text-align:left}ol button>span:last-child{flex:1}ol b{display:block;font-size:18px;line-height:1.25}ol small{display:block}
+.un{display:inline-block;margin-top:4px;padding:1px 10px;border-radius:12px;border:1px solid var(--mut);font-weight:700}.un.top{background:var(--gold);border-color:var(--gold);color:#10303c}
+.none,footer{padding:16px;font-size:14px;color:var(--mut)}
+dialog{width:100%;max-width:100%;max-height:90dvh;margin:auto 0 0;border:0;border-radius:12px 12px 0 0;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0008}dialog form{display:grid;gap:12px}dialog h2{margin:0;font-size:22px}
+.c{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}.c input{width:22px;height:22px;margin:0;accent-color:var(--link)}.k{width:16px;height:16px;border-radius:50%;flex:none}
+@media(max-width:899px){.mw:has(+#dt:not([hidden])) #all{display:none}}
+/* Großer Bildschirm: Liste links, Karte rechts, Platzdaten daneben */
+@media(min-width:900px){body{grid-template:auto minmax(0,1fr)/380px minmax(0,1fr);grid-template-areas:"top mid" "list mid"}#lb{grid-area:list}nav{display:none}body[data-v] #lb,body[data-v] #kb{visibility:visible}#kb{grid-template:minmax(0,1fr)/minmax(0,1fr) auto}#dt{width:360px;max-height:none;border-top:0;border-left:1px solid var(--line)}dialog{width:420px;margin:auto;border-radius:12px}}
+</style></head><body data-v="karte">
+<div id="top"><div class="row"><input id="q" type="search" placeholder="Name, Ort oder Nummer" aria-label="Suche" enterkeyhint="search"><button class="btn" id="fb" type="button">Filter</button></div>
+<div class="seg" id="sg" role="radiogroup" aria-label="Unsere Sterne" hidden><label><input type="radio" name="s" value="0" checked>Alle</label><label><input type="radio" name="s" value="1">Bewertet</label><label><input type="radio" name="s" value="4">Ab 4 ★</label></div>
+<button class="btn pri" id="mi" type="button" hidden>Mitmachen und Sterne vergeben</button><p id="st" aria-live="polite"></p></div>
+<main id="kb"><div class="mw"><div id="map"></div><p id="cnt" aria-live="polite" hidden></p><button class="btn" id="all" type="button" hidden>Ganze Küste</button></div><section id="dt" aria-label="Campingplatz" hidden></section></main>
+<section id="lb" aria-label="Liste"><div class="lk"><h1>Camping am Atlantik</h1><p>32 Plätze nah am Meer, von Soulac bis Ondres.</p>
+<div class="seg" id="so" role="radiogroup" aria-label="Sortierung" hidden><label><input type="radio" name="o" value="n" checked>Nach Nummer</label><label><input type="radio" name="o" value="g">Nach Sternen</label></div></div>
+<ol id="ls"></ol><p class="none" id="no" hidden>Kein Platz passt zu diesen Filtern.</p>
+<footer>Preisniveau: Stellplatz für 2 Personen pro Nacht im Juli/August. * = geschätzt. Abstand: Luftlinie vom Platzrand zur Küstenlinie, der Fußweg ist länger. Bei Bewertungen aus dem Netz steht in Klammern die Anzahl. Stand: 30. Dezember 2026, vor dem Buchen beim Platz prüfen.</footer></section>
+<nav aria-label="Ansicht"><button type="button" data-v="karte" aria-pressed="true">Karte</button><button type="button" data-v="liste" aria-pressed="false">Liste</button></nav>
+<dialog id="fd" aria-labelledby="fh"><form method="dialog"><h2 id="fh">Filter</h2><div id="gs"></div>
+<label>Preisniveau<select id="pr"><option value="">Alle Preise</option><option value="niedrig">Niedrig (unter 35 €)</option><option value="mittel">Mittel (35–55 €)</option><option value="hoch">Hoch (über 55 €)</option></select></label>
+<div id="me" hidden><p id="wer"></p><button class="weg" type="button" id="an">Name oder Code ändern</button></div>
+<div class="row"><button class="btn" type="button" id="rs" style="flex:1">Zurücksetzen</button><button class="btn pri" style="flex:1.3" id="fz">Anzeigen</button></div></form></dialog>
+<dialog id="jo" aria-labelledby="jh"><form id="jm"><h2 id="jh">Camping am Atlantik</h2><p>Gib deinen Namen ein, dann kannst du Sterne vergeben und kommentieren.</p><label>Dein Name<input id="nm" maxlength="30" required autocomplete="nickname"></label><label>Gruppencode<input id="cd" maxlength="64" required autocomplete="off" autocapitalize="off" spellcheck="false"></label><p id="jf" class="err" role="alert"></p>
+<div class="row"><button class="btn" type="button" id="jz" style="flex:1">Nur ansehen</button><button class="btn pri" style="flex:1">Mitmachen</button></div></form></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="config.js"></script>
+<script>{
+const P=[
+{"g": 1, "name": "Les Sables d'Argent", "ort": "Soulac-sur-Mer", "lat": 45.4989, "lon": -1.1388, "m": "20", "preis": "mittel*", "bew": "8,2/10 Campings.com (56)", "txt": "Strand ohne Straße dazwischen, Pool", "url": "https://www.sables-d-argent.com/", "nr": 1, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Les%20Sables%20d%27Argent%2C%20Soulac-sur-Mer"},
+{"g": 1, "name": "Sandaya Soulac Plage", "ort": "Soulac-sur-Mer", "lat": 45.4806, "lon": -1.1482, "m": "10", "preis": "mittel* (ca. 50 €, 2021)", "bew": "1,9/5 camping.info (10)", "txt": "Gute Lage, großer Wasserpark; Kritik an Lärm und Sanitär", "url": "https://www.sandaya.fr/nos-campings/soulac-plage", "nr": 2, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Sandaya%20Soulac%20Plage%2C%20Soulac-sur-Mer"},
+{"g": 1, "name": "Camping du Gurp", "ort": "Grayan-et-l'Hôpital", "lat": 45.4364, "lon": -1.1447, "m": "200", "preis": "mittel (37,50 € mit Strom)", "bew": "3,8/5 Campercontact (9)", "txt": "Einfach, im Pinienwald, bewachter Strand; nachts teils laut", "url": "https://www.campinglegurp.com/", "nr": 3, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Camping%20du%20Gurp%2C%20Grayan-et-l%27H%C3%B4pital"},
+{"g": 1, "name": "Le Soleil d'Or", "ort": "Vendays-Montalivet", "lat": 45.3817, "lon": -1.1572, "m": "120", "preis": "mittel*", "bew": "8,3/10 Campings.com; 3,4/5 Campercontact (5)", "txt": "Klein und herzlich, Ort zu Fuß; wenig Schatten, kein Pool", "url": "https://www.campinglesoleildor.com/", "nr": 4, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Le%20Soleil%20d%27Or%2C%20Vendays-Montalivet"},
+{"g": 1, "name": "Le Pin Sec", "ort": "Naujac-sur-Mer", "lat": 45.2694, "lon": -1.1616, "m": "210", "preis": "niedrig (23 €)", "bew": "3,2/5 camping.info (5)", "txt": "Surferplatz in toller Lage; einfache Sanitäranlagen, Partyvolk", "url": "https://www.pin-sec.com/", "nr": 5, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Le%20Pin%20Sec%2C%20Naujac-sur-Mer"},
+{"g": 1, "name": "Panorama du Pyla", "ort": "La Teste-de-Buch", "lat": 44.575, "lon": -1.2228, "m": "65", "preis": "hoch* (ca. 58 €)", "bew": "3,9/5 Campercontact (51); 3,5/5 Tripadvisor (500+)", "txt": "Meerblick auf Terrassen, neue Sanitäranlagen; steiler Abstieg zum Strand", "url": "https://www.yellohvillage.co.uk/camping/panorama_du_pyla", "nr": 6, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Panorama%20du%20Pyla%2C%20La%20Teste-de-Buch"},
+{"g": 1, "name": "Le Petit Nice", "ort": "La Teste-de-Buch", "lat": 44.5725, "lon": -1.2243, "m": "90", "preis": "mittel*", "bew": "9,4/10 Betreiberangabe (1.376); 8/10 PiNCAMP (5)", "txt": "Meerblick, Pool; sehr steiler Strandweg, wenig Schatten", "url": "https://www.capfun.co.uk/camping-france-aquitaine-petit_nice-EN.html", "nr": 7, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Le%20Petit%20Nice%2C%20La%20Teste-de-Buch"},
+{"g": 2, "name": "Camping municipal de l'Océan", "ort": "Vendays-Montalivet", "lat": 45.3864, "lon": -1.1535, "m": "450", "preis": "niedrig (21,50 €)", "bew": "1,7 bis 2,5/5 camping.info", "txt": "Sehr günstig und einfach", "url": "https://www.camping-municipal-ocean.com/", "nr": 8, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Camping%20municipal%20de%20l%27Oc%C3%A9an%2C%20Vendays-Montalivet"},
+{"g": 2, "name": "Atlantic Club Montalivet", "ort": "Vendays-Montalivet", "lat": 45.3491, "lon": -1.1498, "m": "460", "preis": "mittel*", "bew": "4/5 Betreiberangabe (2.109)", "txt": "Familienplatz mit Badelandschaft; Betreiber nennt 1,3 km bis zum Strand", "url": "https://www.homair.com/camping/atlantic-club-montalivet", "nr": 9, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Atlantic%20Club%20Montalivet%2C%20Vendays-Montalivet"},
+{"g": 2, "name": "Côte d'Argent", "ort": "Hourtin-Plage", "lat": 45.2244, "lon": -1.1613, "m": "540", "preis": "hoch (66 €)", "bew": "2,5/5 camping.info (6); 8,3/10 Campings.com", "txt": "Großer Wasserpark; Kritik an Lärm und Sanitär", "url": "https://www.camping-cote-dargent.com/", "nr": 10, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20C%C3%B4te%20d%27Argent%2C%20Hourtin-Plage"},
+{"g": 2, "name": "Camping de l'Océan", "ort": "Carcans-Plage", "lat": 45.0845, "lon": -1.1845, "m": "430", "preis": "mittel (ca. 41 € mit Strom)", "bew": "4,3/5 Petit Futé (389)", "txt": "Ruhig, schattig, große Plätze; Sanitär älter", "url": "https://www.camping-carcans-ocean.com/", "nr": 11, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Camping%20de%20l%27Oc%C3%A9an%2C%20Carcans-Plage"},
+{"g": 2, "name": "Les Grands Pins", "ort": "Lacanau-Océan", "lat": 45.012, "lon": -1.1925, "m": "430", "preis": "hoch (69 €)", "bew": "4,2/5 camping.info (17)", "txt": "Sehr sauber und freundlich, Pinienwald", "url": "https://www.lesgrandspins.com/", "nr": 12, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Les%20Grands%20Pins%2C%20Lacanau-Oc%C3%A9an"},
+{"g": 2, "name": "Truc Vert", "ort": "Lège-Cap-Ferret", "lat": 44.7144, "lon": -1.2405, "m": "600", "preis": "mittel* (34 €, Jahr unklar)", "bew": "8,4/10 Betreiberangabe (524); 3,5/5 park4night (173)", "txt": "Naturnah im Pinienwald", "url": "https://www.sandaya.fr/nos-campings/le-truc-vert", "nr": 13, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Truc%20Vert%2C%20L%C3%A8ge-Cap-Ferret"},
+{"g": 2, "name": "MS Le Pyla", "ort": "La Teste-de-Buch", "lat": 44.5778, "lon": -1.2159, "m": "460", "preis": "mittel*", "bew": "keine gefunden", "txt": "Vorher nachfragen: Öffnung nicht bestätigt", "url": "https://ms-vacances.com/en/destinations/nouvelle-aquitaine/campsites-gironde/campsite-le-pyla", "nr": 14, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20MS%20Le%20Pyla%2C%20La%20Teste-de-Buch"},
+{"g": 2, "name": "Lous Seurrots", "ort": "Contis-Plage", "lat": 44.0881, "lon": -1.3153, "m": "490", "preis": "hoch*", "bew": "8,9/10 Betreiberangabe (1.159); 3,5/5 camping.info", "txt": "Gepflegt, Wasserpark; an der Straße laut", "url": "https://www.lous-seurrots.com/", "nr": 15, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Lous%20Seurrots%2C%20Contis-Plage"},
+{"g": 2, "name": "Cap de l'Homy", "ort": "Lit-et-Mixe", "lat": 44.0387, "lon": -1.3346, "m": "340", "preis": "mittel (38,40 €, mit Strom 45,40 €)", "bew": "4,3/5 camping.info (unsicher)", "txt": "Ruhig, familiär, direkter Strandweg", "url": "https://www.camping-cap.com/", "nr": 16, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Cap%20de%20l%27Homy%2C%20Lit-et-Mixe"},
+{"g": 2, "name": "Les Tourterelles", "ort": "Saint-Girons-Plage", "lat": 43.9554, "lon": -1.3562, "m": "400", "preis": "mittel (ab 35 €)", "bew": "7,5/10 PiNCAMP (15)", "txt": "Große Plätze unter Kiefern; Sanitär durchwachsen", "url": "https://www.pincamp.de/campingplaetze/camping-campeole-les-tourterelles", "nr": 17, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Les%20Tourterelles%2C%20Saint-Girons-Plage"},
+{"g": 2, "name": "Le Saint-Martin", "ort": "Moliets-Plage", "lat": 43.8547, "lon": -1.3868, "m": "370", "preis": "mittel (49–52 €)", "bew": "4,2/5 camping.info (6); 3,2/5 Campercontact (28)", "txt": "Direkter Strandzugang, Hallenbad; sandiger Boden", "url": "https://www.camping-saint-martin.fr/", "nr": 18, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Le%20Saint-Martin%2C%20Moliets-Plage"},
+{"g": 2, "name": "Le Vieux Port", "ort": "Messanges", "lat": 43.8001, "lon": -1.4006, "m": "500", "preis": "hoch (60–96 €)", "bew": "8,4/10 Campings.com (318); 3,4/5 Campercontact (13)", "txt": "Riesiges Resort mit Wasserwelt, trubelig", "url": "https://www.levieuxport.com/", "nr": 19, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Le%20Vieux%20Port%2C%20Messanges"},
+{"g": 2, "name": "Les Sablères", "ort": "Vieux-Boucau-les-Bains", "lat": 43.7942, "lon": -1.4075, "m": "370", "preis": "niedrig (29 € inkl. Strom)", "bew": "4,2/5 park4night (227)", "txt": "Strand und Ort zu Fuß, freundlich; Sanitär gemischt", "url": "https://www.camping-les-sableres.com/", "nr": 20, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Les%20Sabl%C3%A8res%2C%20Vieux-Boucau-les-Bains"},
+{"g": 2, "name": "Sandaya Ondres", "ort": "Ondres", "lat": 43.5742, "lon": -1.4837, "m": "330", "preis": "mittel*", "bew": "8,8/10 Betreiberangabe (662)", "txt": "Pool; nur 33 Stellplätze; Fußweg zum Strand 650 m", "url": "https://www.sandaya.fr/nos-campings/ondres-plage", "nr": 21, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Sandaya%20Ondres%2C%20Ondres"},
+{"g": 3, "name": "La Grigne", "ort": "Le Porge", "lat": 44.8918, "lon": -1.2045, "m": "690", "preis": "niedrig (33 €)", "bew": "4,4/5 camping.info (7)", "txt": "Sehr sauber, ruhig", "url": "https://www.camping-leporge.fr/", "nr": 22, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20La%20Grigne%2C%20Le%20Porge"},
+{"g": 3, "name": "Airotel L'Océan", "ort": "Lacanau-Océan", "lat": 45.0079, "lon": -1.1893, "m": "690", "preis": "hoch (79–82 €)", "bew": "8,7/10 ACSI Eurocampings (287)", "txt": "Großes Bad und Spa", "url": "https://www.airotel-ocean.com/", "nr": 23, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Airotel%20L%27Oc%C3%A9an%2C%20Lacanau-Oc%C3%A9an"},
+{"g": 3, "name": "Brémontier", "ort": "Lège-Cap-Ferret, Grand Crohot", "lat": 44.7975, "lon": -1.2256, "m": "660", "preis": "niedrig (32 €)", "bew": "3,0/5 camping.info (2)", "txt": "Schlicht, freundlich", "url": "https://www.campingbremontier.fr/", "nr": 24, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Br%C3%A9montier%2C%20L%C3%A8ge-Cap-Ferret%2C%20Grand%20Crohot"},
+{"g": 3, "name": "Camping de la Dune", "ort": "La Teste-de-Buch", "lat": 44.5817, "lon": -1.213, "m": "630", "preis": "mittel*", "bew": "3,7/5 Campercontact (20)", "txt": "Meer nur über die Düne, enge Plätze", "url": "https://www.campingdeladune.fr/", "nr": 25, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Camping%20de%20la%20Dune%2C%20La%20Teste-de-Buch"},
+{"g": 3, "name": "Plage Sud", "ort": "Biscarrosse-Plage", "lat": 44.4385, "lon": -1.2445, "m": "760", "preis": "mittel*", "bew": "8,8/10 Campings.com (375)", "txt": "Ort zu Fuß", "url": "https://www.pincamp.de/campingplaetze/campole-plage-sud", "nr": 26, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Plage%20Sud%2C%20Biscarrosse-Plage"},
+{"g": 3, "name": "Le Vivier", "ort": "Biscarrosse-Plage", "lat": 44.4597, "lon": -1.2403, "m": "790", "preis": "mittel*", "bew": "8,9/10 Campings.com (320)", "txt": "", "url": "https://www.ms-vacances.com/camping-campeole/camping-le-vivier/decouvrir-le-camping/", "nr": 27, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Le%20Vivier%2C%20Biscarrosse-Plage"},
+{"g": 3, "name": "Siblu La Plage", "ort": "Mimizan-Plage", "lat": 44.2177, "lon": -1.285, "m": "770", "preis": "niedrig* (22–32 €)", "bew": "8,4/10 Campings.com (178); 3,2/5 Campercontact (20)", "txt": "", "url": "https://www.camping-mimizan-plage.com/", "nr": 28, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Siblu%20La%20Plage%2C%20Mimizan-Plage"},
+{"g": 3, "name": "Marina Landes", "ort": "Mimizan-Plage", "lat": 44.2022, "lon": -1.2907, "m": "700", "preis": "hoch* (ca. 60 €)", "bew": "keine gefunden", "txt": "Viele Wurzeln auf den Plätzen, Ausstattung in Ordnung", "url": "https://www.tourismelandes.com/camping/camping-marina-landes-hpaaqu04001wbdmo/", "nr": 29, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Marina%20Landes%2C%20Mimizan-Plage"},
+{"g": 3, "name": "Siblu Les Oyats", "ort": "Seignosse", "lat": 43.7233, "lon": -1.4215, "m": "690", "preis": "mittel*", "bew": "8,4/10 Campings.com (123)", "txt": "", "url": "https://www.campinglesoyats.fr/", "nr": 30, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Siblu%20Les%20Oyats%2C%20Seignosse"},
+{"g": 3, "name": "Naturéo", "ort": "Seignosse", "lat": 43.6926, "lon": -1.4292, "m": "700", "preis": "hoch*", "bew": "8,7/10 Campings.com (85)", "txt": "Ruhig, vor allem Lodges", "url": "https://www.natureo-seignosse.com/", "nr": 31, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Natur%C3%A9o%2C%20Seignosse"},
+{"g": 3, "name": "Domaine de Fierbois", "ort": "Capbreton", "lat": 43.6309, "lon": -1.4467, "m": "260", "preis": "niedrig*", "bew": "3,5/5 Campercontact (18)", "txt": "Fußweg zum Strand 600 m, Sanitär veraltet", "url": "https://www.vacances-andretrigano.com/camping/landes/domaine-de-fierbois-capbreton", "nr": 32, "gm": "https://www.google.com/maps/search/?api=1&query=Camping%20Domaine%20de%20Fierbois%2C%20Capbreton"}
+];
+const G={1:'Direkt am Meer (bis ca. 200 m)',2:'Hinter der Düne (ca. 330–600 m)',3:'Etwas weiter (meist 600–800 m)'};
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const zahl=v=>v.toFixed(1).replace('.',','),wert=(a,b)=>b.schnitt-a.schnitt||b.anz-a.anz||a.nr-b.nr,radio=n=>document.querySelector(`input[name=${n}]:checked`).value;
+P.forEach(p=>Object.assign(p,{schnitt:0,anz:0,mein:0,st:[],ko:[]}));
+let sel=0,vis=P,ganz=true,selbst=false,drin=false;
+$('gs').innerHTML=Object.entries(G).map(([g,t])=>`<label class="c"><input type="checkbox" id="g${g}" checked><span class="k g${g}"></span>${t}</label>`).join('');
+$('ls').innerHTML=P.map(p=>`<li id="p${p.nr}"><button type="button" data-n="${p.nr}"><span class="n g${p.g}">${p.nr}</span><span><b>${esc(p.name)}</b><small>${esc(p.ort)}, ca. ${p.m} m zum Meer</small>Preis: ${esc(p.preis)}<br><span class="un" hidden></span></span></button></li>`).join('');
+
+// ---------- Karte ----------
+const map=L.map('map',{minZoom:5,maxZoom:16,zoomControl:false,zoomSnap:.25,renderer:L.canvas({padding:.4})});
+if(matchMedia('(pointer:fine)').matches)L.control.zoom({position:'bottomleft',zoomInTitle:'Vergrößern',zoomOutTitle:'Verkleinern'}).addTo(map);
+map.attributionControl.setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>');
+const B=L.latLngBounds(P.map(p=>[p.lat,p.lon])),mk={},top=L.layerGroup().addTo(map);
+const ohne=f=>{selbst=true;f();selbst=false},frei=()=>{if(!selbst){ganz=false;$('all').hidden=false}};
+const fit=()=>{ohne(()=>{map.setMinZoom(5);map.fitBounds(B,{paddingTopLeft:[24,26],paddingBottomRight:[24,42],animate:false});map.setMinZoom(map.getZoom())});ganz=true;$('all').hidden=true};
+const css=v=>{const e=document.createElement('i');e.style.color=`var(--${v})`;document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c};
+// Gut bewertete Plätze bekommen zuerst ihren Platz, die übrigen Nummern weichen seitlich aus (weiße Linie zum Ort)
+const place=()=>{top.clearLayers();const done=[],W=map.getSize().x;
+ P.filter(p=>vis.includes(p)||p.nr===sel).sort((a,b)=>(b.schnitt>=4)-(a.schnitt>=4)||(b.anz>0)-(a.anz>0)||b.lat-a.lat).forEach(p=>{
+  const gut=p.schnitt>=4,h=gut?36:28,w=gut?80:p.anz?66:28,o=map.latLngToLayerPoint([p.lat,p.lon]),cx=map.layerPointToContainerPoint(o).x,drauf=cx>0&&cx<W;let k=0;
+  const passt=k=>{const l=o.x+k-h/2,c=cx+k-h/2;return(!drauf||c>=4&&c+w<=W-4)&&!done.some(d=>l<d.r+2&&l+w+2>d.l&&Math.abs(d.y-o.y)<(d.h+h)/2+1)};
+  for(let i=0;i<70;i++){const t=(i%2?-1:1)*Math.ceil(i/2)*6;if(passt(t)){k=t;break}}
+  const x=o.x+k;done.push({l:x-h/2,r:x-h/2+w,y:o.y,h});
+  if(Math.abs(k)>h/2-4){L.polyline([[p.lat,p.lon],map.layerPointToLatLng([x,o.y])],{color:'#fff',weight:1.5,interactive:false}).addTo(top);L.marker([p.lat,p.lon],{interactive:false,keyboard:false,icon:L.divIcon({className:'d g'+p.g,iconSize:[8,8]})}).addTo(top)}
+  const t=p.nr+'. '+p.name+(p.anz?`, unsere Sterne: ${zahl(p.schnitt)}`:'');
+  mk[p.nr]=L.marker(map.layerPointToLatLng([x,o.y]),{title:t,alt:t,zIndexOffset:p.nr===sel?2000:gut?1500:p.anz?1000:500,icon:L.divIcon({className:p.nr===sel?'on':'',iconSize:[w,h],iconAnchor:[h/2,h/2],html:`<div class="pin${p.anz?' r':''}${gut?' top':''}"><span class="n g${p.g}">${p.nr}</span>${p.anz?'★ '+zahl(p.schnitt):''}</div>`})}).addTo(top).on('click',()=>show(p,false))})};
+
+// ---------- Ein Platz im Detail ----------
+const ansicht=v=>{document.body.dataset.v=v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))};
+const show=(p,zoom)=>{const neu=!sel;sel=p.nr;ansicht('karte');document.querySelectorAll('ol li.on').forEach(e=>e.classList.remove('on'));$('p'+p.nr).classList.add('on');
+ const d=$('dt');d.innerHTML=`<div class="kopf"><span class="n g${p.g}">${p.nr}</span><h2>${esc(p.name)}</h2><button type="button" class="x" aria-label="Schließen">×</button></div>
+ <p class="avg"></p><p><small class="wie"></small></p><h3>Deine Sterne</h3><div class="stars" role="group" aria-label="Deine Sterne">${[1,2,3,4,5].map(i=>`<button type="button" data-s="${i}" aria-label="${i} von 5 Sternen">★</button>`).join('')}</div><p class="err" role="alert" hidden></p>
+ <p>${esc(p.ort)}, ca. ${p.m} m zum Meer<br>Preis: ${esc(p.preis)}<br>${esc(p.txt)}</p><p><small>Bewertung im Netz: ${esc(p.bew)}</small></p>
+ <div class="l"><a target="_blank" rel="noopener" href="${esc(p.url)}">Website</a><a target="_blank" rel="noopener" href="${esc(p.gm)}">Google Maps</a></div>
+ <div class="kom"><h3></h3><ul></ul><form><label for="tx">Dein Kommentar</label><textarea id="tx" rows="2" maxlength="1000" required></textarea><button class="btn pri">Senden</button></form></div>`;
+ d.querySelector('.x').onclick=zu;d.querySelector('.stars').onclick=e=>{const b=e.target.closest('button');if(b)sterne(p,+b.dataset.s)};d.querySelector('form').onsubmit=e=>{e.preventDefault();senden(p,e.target)};
+ d.hidden=false;d.scrollTop=0;fuelle();ohne(()=>{map.invalidateSize({pan:false});if(zoom)map.setView([p.lat,p.lon],13,{animate:false})});if(zoom){ganz=false;$('all').hidden=false}
+ place();map.panInside(mk[p.nr].getLatLng(),{paddingTopLeft:[40,45],paddingBottomRight:[70,45],animate:false});
+ if(neu&&!history.state?.platz)history.pushState({platz:1},'')};
+const weg=()=>{if(!sel)return;sel=0;$('dt').hidden=true;document.querySelectorAll('ol li.on').forEach(e=>e.classList.remove('on'));map.invalidateSize({pan:false});if(ganz)fit();place()};
+// Die Zurück-Taste am Handy schließt den Platz, nicht die Seite
+const zu=()=>{if(!sel)return;if(history.state?.platz)history.back();else weg()};addEventListener('popstate',weg);
+const fuelle=()=>{const p=P[sel-1],d=$('dt');if(!p)return;
+ d.querySelector('.avg').textContent=p.anz?`Unsere Gruppe: ${zahl(p.schnitt)} von 5 Sternen`:'Noch keine Sterne von uns';d.querySelector('.wie').textContent=p.st.map(x=>x.name+' '+x.sterne).join(', ');
+ d.querySelectorAll('.stars button').forEach(e=>{e.classList.toggle('an',+e.dataset.s<=p.mein);e.setAttribute('aria-pressed',+e.dataset.s===p.mein)});
+ d.querySelector('.kom').hidden=!drin;d.querySelector('.kom h3').textContent=`Kommentare (${p.ko.length})`;
+ d.querySelector('ul').replaceChildren(...p.ko.map(x=>{const l=el('li');l.append(el('strong','',x.name),el('small','',new Date(x.am).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})),el('p','',x.text));
+  if(x.ich){const w=el('button','weg','Löschen');w.type='button';w.onclick=async()=>{if(w.textContent==='Löschen'){w.textContent='Wirklich löschen?';return}try{await rpc('camp_kommentar_loeschen',{p_id:x.id});await laden()}catch(e){alarm(e.message)}};l.append(w)}return l}))};
+const alarm=t=>{const e=$('dt').querySelector('.err');if(e){e.textContent=t;e.hidden=false;e.scrollIntoView({block:'nearest'});setTimeout(()=>e.hidden=true,6000)}};
+
+// ---------- Filter und Sortierung ----------
+const filt=()=>{const q=$('q').value.trim().toLowerCase(),pr=$('pr').value,s=drin?+radio('s'):0;
+ vis=P.filter(p=>$('g'+p.g).checked&&(!pr||p.preis.split('(')[0].includes(pr))&&(!s||p.anz&&p.schnitt>=s)&&(!q||(/^\d+$/.test(q)?p.nr==q:(p.name+' '+p.ort+' '+p.txt).toLowerCase().includes(q))));
+ P.forEach(p=>$('p'+p.nr).hidden=!vis.includes(p));const n=vis.length,z=[1,2,3].filter(g=>!$('g'+g).checked).length+(pr?1:0);
+ $('cnt').hidden=n===P.length;$('cnt').textContent=n?`${n} von ${P.length} Plätzen`:s&&!P.some(p=>p.anz)?'Noch keine Sterne vergeben':'Kein Platz passt zu den Filtern';$('no').hidden=n>0;$('fb').textContent=z?`Filter (${z})`:'Filter';$('fz').textContent=n===1?'1 Platz zeigen':n+' Plätze zeigen';
+ const l=[...P].sort(drin&&radio('o')==='g'?wert:(a,b)=>a.nr-b.nr);if([...$('ls').children].map(e=>e.id).join()!==l.map(p=>'p'+p.nr).join())$('ls').append(...l.map(p=>$('p'+p.nr)))};
+const neuFiltern=()=>{filt();if(sel&&!vis.some(p=>p.nr===sel))zu();place()};
+['q','fd','sg'].forEach(i=>$(i).addEventListener('input',neuFiltern));$('so').oninput=()=>{filt();$('lb').scrollTop=0};
+$('q').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+$('fb').onclick=()=>$('fd').showModal();$('rs').onclick=()=>{[1,2,3].forEach(g=>$('g'+g).checked=true);$('pr').value='';$('q').value='';document.querySelector('input[name=s]').checked=true;neuFiltern()};
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d&&e.offsetY<0)d.close()}));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>ansicht(b.dataset.v));
+$('ls').onclick=e=>{const b=e.target.closest('button');if(b)show(P[b.dataset.n-1],true)};
+$('all').onclick=()=>{fit();place()};
+
+// ---------- Kartenbild ----------
+let geo,layers=[];const labels=L.layerGroup().addTo(map);
+const names=()=>{labels.clearLayers();if(!geo)return;const z=map.getZoom(),done=[],b=map.getBounds();
+ [...geo.places].sort((a,b)=>a[3]-b[3]).forEach(([n,la,lo,r])=>{if(z<[0,8.5,10.5][r]||!b.contains([la,lo]))return;const o=map.latLngToLayerPoint([la,lo]);
+  if(done.some(d=>Math.abs(d.x-o.x)<110&&Math.abs(d.y-o.y)<20))return;done.push(o);
+  const w=el('div','t t'+r);w.append(el('span','',n));L.marker([la,lo],{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:w})}).addTo(labels)})};
+const draw=()=>{layers.forEach(l=>l.remove());layers=[];if(!geo)return;const z=map.getZoom();
+ const a=(d,o)=>layers.push(L.polygon(d,{stroke:false,fillOpacity:1,interactive:false,...o}).addTo(map)),r=(k,w,c)=>geo.roads[k]&&layers.push(L.polyline(geo.roads[k],{color:css(c),weight:w,interactive:false}).addTo(map));
+ a([[43.25,-.63],[45.75,-.63],[45.75,3],[43.25,3]],{fillColor:css('land')});a(geo.land,{fillColor:css('land')});a(geo.beach,{fillColor:css('sand')});a(geo.water,{fillColor:css('sea')});a(geo.sites,{fillColor:css('site')});
+ if(z>=11)r('d',1.5,'road');if(z>=9.5)r('c',2,'road');r('b',z<10?1:3,'road');r('a',z<10?2:4,'road2')};
+fit();map.setMaxBounds([[43.27,-5],[45.74,2.9]]);
+map.on('zoomstart dragstart',frei).on('zoomend',()=>{draw();place()}).on('moveend',names);filt();place();
+fetch('geo.json').then(r=>r.json()).then(d=>{geo=d;draw();place();names()}).catch(()=>{$('st').textContent='Die Kartendaten konnten nicht geladen werden.'});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+new ResizeObserver(()=>{map.invalidateSize({pan:false});if(ganz&&!sel)fit();place()}).observe($('map'));
+
+// ---------- Gruppe: Sterne und Kommentare ----------
+const C=window.CAMP_CONFIG||{},store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
+const ich={id:store.get('camp-id')||uuid(),name:store.get('camp-name')||'',code:store.get('camp-code')||''};store.set('camp-id',ich.id);
+const hm=location.hash.match(/^#code=([A-Za-z0-9]+)$/);if(hm){ich.code=hm[1];store.set('camp-code',ich.code)}
+let ladeNr=0;
+const rpc=async(fn,body)=>{let r;try{r=await fetch(C.url.replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:C.schluessel,'Content-Type':'application/json'},body:JSON.stringify({p_code:ich.code,p_person:ich.id,...body})})}catch{throw Error('Keine Verbindung zur Datenbank.')}
+ const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch{}if(!r.ok)throw Error(d&&d.code==='P0001'?d.message:'Das hat nicht geklappt. Bitte später noch einmal versuchen.');return d};
+const beitreten=t=>{if(!C.url||!C.schluessel){alarm('Bewertungen sind noch nicht eingerichtet (config.js).');return}$('nm').value=ich.name;$('cd').value=ich.code;$('jf').textContent=t||'';if(!$('jo').open)$('jo').showModal();(ich.name?$('cd'):$('nm')).focus()};
+const bereit=()=>{if(drin&&ich.name)return true;beitreten();return false};
+const sterne=async(p,n)=>{if(!bereit())return;try{await rpc('camp_bewerten',{p_name:ich.name,p_nr:p.nr,p_sterne:p.mein===n?0:n});await laden()}catch(x){alarm(x.message)}};
+const senden=async(p,f)=>{if(!bereit())return;const t=f.querySelector('textarea'),b=f.querySelector('button');if(!t.value.trim())return;b.disabled=true;try{await rpc('camp_kommentieren',{p_name:ich.name,p_nr:p.nr,p_text:t.value});t.value='';await laden()}catch(x){alarm(x.message)}b.disabled=false};
+const laden=async()=>{const n=++ladeNr,d=await rpc('camp_laden',{});if(n!==ladeNr)return;drin=true;
+ P.forEach(p=>{p.st=d.sterne.filter(x=>x.nr===p.nr);p.ko=d.kommentare.filter(x=>x.nr===p.nr);p.anz=p.st.length;p.schnitt=p.anz?p.st.reduce((a,x)=>a+x.sterne,0)/p.anz:0;p.mein=p.st.find(x=>x.ich)?.sterne||0;
+  const u=$('p'+p.nr).querySelector('.un'),t=[p.anz&&`★ ${zahl(p.schnitt)} (${p.anz})`,p.ko.length&&(p.ko.length===1?'1 Kommentar':p.ko.length+' Kommentare')].filter(Boolean).join(' · ');u.textContent=t;u.hidden=!t;u.classList.toggle('top',p.schnitt>=4)});
+ $('sg').hidden=$('so').hidden=$('me').hidden=false;$('mi').hidden=!!ich.name;$('wer').textContent=ich.name?`Du bist dabei als ${ich.name}.`:'Du liest mit.';$('st').textContent='';filt();fuelle();place()};
+$('mi').onclick=()=>beitreten();$('an').onclick=()=>{$('fd').close();beitreten()};$('jz').onclick=()=>$('jo').close();
+$('jm').onsubmit=async e=>{e.preventDefault();const alt={...ich};ich.name=$('nm').value.trim();ich.code=$('cd').value.trim();if(!ich.name){$('jf').textContent='Bitte einen Namen eingeben.';return}
+ try{await laden();store.set('camp-name',ich.name);store.set('camp-code',ich.code);$('jo').close()}catch(x){Object.assign(ich,alt);$('jf').textContent=x.message}};
+if(!C.url||!C.schluessel)$('st').textContent='Bewertungen sind noch nicht eingerichtet (config.js).';
+else{$('mi').hidden=false;if(ich.code)laden().then(()=>{if(!ich.name)beitreten()}).catch(x=>{$('st').textContent=x.message});else beitreten();
+ const nach=()=>{if(drin&&!document.hidden)laden().catch(()=>{})};setInterval(nach,60000);document.addEventListener('visibilitychange',nach)}
+}</script></body></html>
